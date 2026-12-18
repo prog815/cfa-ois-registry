@@ -153,12 +153,6 @@
   }
   .filters select:focus{border-color:var(--brand)}
   .filters select:disabled{opacity:.55; cursor:not-allowed}
-  .filter-reset{
-    font:inherit; font-size:12px; color:var(--muted);
-    background:transparent; border:1px solid transparent;
-    border-radius:8px; padding:6px 8px; cursor:pointer;
-  }
-  .filter-reset:hover{background:var(--accent); color:var(--brand-d); border-color:var(--accent)}
 
   .meta-line{
     display:flex; justify-content:space-between; align-items:center;
@@ -169,8 +163,14 @@
     font-size:12px; color:var(--brand-d); background:var(--accent);
     border:1px solid var(--cfa-bd); border-radius:99px; padding:3px 8px;
   }
-  .meta-line .clear-link{color:var(--muted); text-decoration:underline dashed; cursor:pointer}
-  .meta-line .clear-link:hover{color:var(--brand)}
+  .meta-line .filter-reset{
+    margin-left:auto;
+    font:inherit; font-size:12px; color:var(--muted);
+    background:transparent; border:1px solid transparent;
+    border-radius:8px; padding:6px 8px; cursor:pointer;
+    white-space:nowrap;
+  }
+  .meta-line .filter-reset:hover{background:var(--accent); color:var(--brand-d); border-color:var(--accent)}
 
   #status{
     padding:48px 4px;
@@ -462,14 +462,13 @@
         <option value="has">Есть сведения о платформе</option>
         <option value="none">Нет сведений о платформе</option>
       </select>
-      <button type="button" class="filter-reset" id="reset-filters" title="Вернуть фильтры по умолчанию">Сбросить фильтры</button>
     </div>
   </div>
 
   <div class="meta-line">
     <div class="count" id="count">Загрузка...</div>
     <div class="bypass-note" id="bypass-note" hidden>Точный запрос вне фильтров</div>
-    <div class="clear-link" id="clear-all" style="display:none" title="Очистить поиск">Очистить</div>
+    <button type="button" class="filter-reset" id="reset-all" hidden title="Очистить поиск и вернуть фильтры по умолчанию">Сбросить</button>
   </div>
 
   <div id="status">
@@ -554,9 +553,9 @@
 
   var els = {
     q: document.getElementById('q'),
-    clearAll: document.getElementById('clear-all'),
     count: document.getElementById('count'),
     bypassNote: document.getElementById('bypass-note'),
+    resetAll: document.getElementById('reset-all'),
     status: document.getElementById('status'),
     loadingText: document.getElementById('loading-text'),
     results: document.getElementById('results'),
@@ -569,8 +568,7 @@
     toast: document.getElementById('toast'),
     fStatus: document.getElementById('f-status'),
     fType: document.getElementById('f-type'),
-    fPlatform: document.getElementById('f-platform'),
-    resetFilters: document.getElementById('reset-filters')
+    fPlatform: document.getElementById('f-platform')
   };
 
   function esc(s){
@@ -903,6 +901,12 @@
     forceSelect(els.fPlatform, stored ? stored.platform : 'all');
   }
 
+  function filtersAreDefault(){
+    return els.fStatus.value === 'active' &&
+           els.fType.value === 'all' &&
+           els.fPlatform.value === 'all';
+  }
+
   function setBypass(bypass){
     els.fStatus.disabled = !!bypass;
     els.fType.disabled = !!bypass;
@@ -951,10 +955,11 @@
   }
   function clearCodeFromUrl(){ syncCodeToUrl(null); }
 
-  function updateClearVisibility(){
+  function updateResetVisibility(){
     var hasQuery = String(els.q.value || '').length > 0;
     var hasCode = !!activeDeepLinkCode;
-    els.clearAll.style.display = (hasQuery || hasCode) ? 'block' : 'none';
+    var needsReset = hasQuery || hasCode || !filtersAreDefault();
+    els.resetAll.hidden = !needsReset;
   }
 
   function buildHighlightTokens(){
@@ -1082,7 +1087,7 @@
     renderCount();
     renderMore();
     appendPage();
-    updateClearVisibility();
+    updateResetVisibility();
   }
 
   function renderCount(){
@@ -1156,30 +1161,51 @@
     if(!window.customElements || !customElements.get('klassik-share')){
       return;
     }
-    var slots = els.results.querySelectorAll('.share-slot');
+
+    var slots = els.results.querySelectorAll('.share-slot:not([data-share-bound])');
+
     for(var j=0; j<slots.length; j++){
-      var fallback = slots[j].querySelector('.btn-share-fallback');
-      if(!fallback) continue;
+      var slot = slots[j];
+      var fallback = null;
 
-      var shareText = slots[j].getAttribute('data-share-text');
-      var dataId = slots[j].getAttribute('data-id') || '';
+      for(var c=0; c<slot.children.length; c++){
+        var child = slot.children[c];
+        if(child && child.classList && child.classList.contains('btn-share-fallback')){
+          fallback = child;
+          break;
+        }
+      }
 
-      var el = document.createElement('klassik-share');
-      el.setAttribute('catalog', 'cfa-ois-registry');
-      el.setAttribute('title', 'Операторы систем выпуска ЦФА');
-      el.setAttribute('text', shareText);
-      el.setAttribute('url', '');
+      if(!fallback){
+        slot.setAttribute('data-share-bound', '1');
+        continue;
+      }
 
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'action-btn btn-share-fallback';
-      btn.title = 'Поделиться этой записью';
-      btn.setAttribute('aria-label', 'Поделиться записью');
-      btn.setAttribute('data-id', dataId);
-      btn.textContent = '📤 Поделиться';
+      var shareText = slot.getAttribute('data-share-text') || '';
+      var dataId = slot.getAttribute('data-id') || '';
 
-      el.appendChild(btn);
-      slots[j].replaceChild(el, fallback);
+      try{
+        var el = document.createElement('klassik-share');
+        el.setAttribute('catalog', 'cfa-ois-registry');
+        el.setAttribute('title', 'Операторы систем выпуска ЦФА');
+        el.setAttribute('text', shareText);
+        el.setAttribute('url', '');
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'action-btn btn-share-fallback';
+        btn.title = 'Поделиться этой записью';
+        btn.setAttribute('aria-label', 'Поделиться записью');
+        btn.setAttribute('data-id', dataId);
+        btn.textContent = '📤 Поделиться';
+
+        el.appendChild(btn);
+        slot.replaceChild(el, fallback);
+        slot.setAttribute('data-share-bound', '1');
+      }catch(e){
+        console.warn('share bind error', e);
+        slot.setAttribute('data-share-bound', '1');
+      }
     }
   }
 
@@ -1406,15 +1432,22 @@
     }
   });
 
-  function clearAllAction(){
+  function resetAllAction(){
     els.q.value = '';
     activeDeepLinkCode = null;
     clearCodeFromUrl();
+
+    forceSelect(els.fStatus, 'active');
+    forceSelect(els.fType, 'all');
+    forceSelect(els.fPlatform, 'all');
+    saveFilters();
+
+    track('cfa_ois_reset_all', 'reset_all', { registry: 'cfa_ois' });
     runSearch();
     els.q.focus();
   }
 
-  els.clearAll.addEventListener('click', clearAllAction);
+  els.resetAll.addEventListener('click', resetAllAction);
   els.more.addEventListener('click', appendPage);
 
   function onFilterChange(){
@@ -1431,15 +1464,6 @@
   els.fStatus.addEventListener('change', onFilterChange);
   els.fType.addEventListener('change', onFilterChange);
   els.fPlatform.addEventListener('change', onFilterChange);
-
-  els.resetFilters.addEventListener('click', function(){
-    forceSelect(els.fStatus, 'active');
-    forceSelect(els.fType, 'all');
-    forceSelect(els.fPlatform, 'all');
-    saveFilters();
-    track('cfa_ois_filter_reset', 'filter_reset', { registry: 'cfa_ois' });
-    runSearch();
-  });
 
   els.results.addEventListener('click', function(ev){
     var idBadge = ev.target.closest('.id-badge');
