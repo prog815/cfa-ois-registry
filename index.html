@@ -7,7 +7,7 @@
 <meta name="description" content="Реестр операторов информационных систем, в которых выпускаются цифровые финансовые активы (ЦФА), по данным Банка России. Поиск по названию, ИНН, ОГРН и домену сайта. Статус, дата включения, контакты, сведения об электронной платформе, даты исключения и прекращения права. Данные обновляются ежедневно.">
 <link rel="canonical" href="https://prog815.github.io/cfa-ois-registry/">
 <meta property="og:title" content="Операторы систем выпуска ЦФА — справочник реестра Банка России">
-<meta property="og:description" content="Проверка операторов информационных систем выпуска ЦФА по реестру Банка России. Поиск по названию, ИНН, ОГРН и домену. Статус, даты, контакты и сведения об электронной платформе.">
+<meta property="og:description" content="Проверка операторов информационных систем выпуска ЦФА по реестру Банка России. Поиск по названию, ИНН, ОГРН и домену. Статус, даты включения, исключения и прекращения права, контакты, сведения об электронной платформе.">
 <meta property="og:url" content="https://prog815.github.io/cfa-ois-registry/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
@@ -447,17 +447,17 @@
     </div>
 
     <div class="filters">
-      <select id="f-status" title="Фильтр по статусу оператора в реестре">
+      <select id="f-status" autocomplete="off" title="Фильтр по статусу оператора в реестре">
         <option value="active">Действующие</option>
         <option value="excluded">Исключённые</option>
         <option value="all">Все статусы</option>
       </select>
-      <select id="f-type" title="Фильтр по типу организации">
+      <select id="f-type" autocomplete="off" title="Фильтр по типу организации">
         <option value="all">Все организации</option>
         <option value="ko">Кредитные организации</option>
         <option value="non">Не кредитные организации</option>
       </select>
-      <select id="f-platform" title="Фильтр по сведениям об электронной платформе">
+      <select id="f-platform" autocomplete="off" title="Фильтр по сведениям об электронной платформе">
         <option value="all">Платформа: любые сведения</option>
         <option value="has">Есть сведения о платформе</option>
         <option value="none">Нет сведений о платформе</option>
@@ -523,7 +523,7 @@
 
     <div class="disc">
       <p><b>Что подтверждает реестр.</b> Справочник показывает статус оператора информационной системы, в которой может осуществляться выпуск ЦФА. Наличие записи не подтверждает факт выпуска конкретного цифрового финансового актива и не является оценкой конкретного выпуска.</p>
-      <p><b>Исключение и прекращение права.</b> Банк России указывает дату решения об исключении, дату внесения записи об исключении и дату прекращения права раздельно. Если записи нет в текущем снимке, это не означает automatically нарушение: возможно, организация ещё не включена в реестр или указан другой ИНН / ОГРН / домен.</p>
+      <p><b>Исключение и прекращение права.</b> В реестре раздельно указаны дата решения об исключении, дата внесения записи об исключении и дата прекращения права. Если записи нет в текущем снимке, это не означает, что организация не соответствует требованиям: возможно, она ещё не включена в реестр или указан другой ИНН / ОГРН / домен.</p>
       <p><b>Электронная платформа.</b> Отдельные колонки выгрузки содержат сведения об осуществлении деятельности оператора электронной платформы. Это иная регуляторная роль, не то же самое, что оператор информационной системы выпуска ЦФА.</p>
       <p><b>Операторы обмена ЦФА.</b> Для операторов обмена цифровых финансовых активов Банк России ведёт отдельный реестр. Этот справочник не заменяет проверку оператора обмена.</p>
     </div>
@@ -877,11 +877,30 @@
     }catch(e){}
   }
 
+  function forceSelect(el, value){
+    if(!el) return;
+    el.setAttribute('autocomplete', 'off');
+    el.value = value;
+    var idx = -1;
+    for(var i=0; i<el.options.length; i++){
+      if(el.options[i].value === value){
+        idx = i;
+        break;
+      }
+    }
+    if(idx >= 0){
+      el.selectedIndex = idx;
+    } else {
+      el.selectedIndex = 0;
+      el.value = el.options.length ? el.options[0].value : value;
+    }
+  }
+
   function initFilters(){
     var stored = getStoredFilters();
-    els.fStatus.value = stored ? stored.status : 'active';
-    els.fType.value = stored ? stored.type : 'all';
-    els.fPlatform.value = stored ? stored.platform : 'all';
+    forceSelect(els.fStatus, stored ? stored.status : 'active');
+    forceSelect(els.fType, stored ? stored.type : 'all');
+    forceSelect(els.fPlatform, stored ? stored.platform : 'all');
   }
 
   function setBypass(bypass){
@@ -1143,6 +1162,7 @@
       if(!fallback) continue;
 
       var shareText = slots[j].getAttribute('data-share-text');
+      var dataId = slots[j].getAttribute('data-id') || '';
 
       var el = document.createElement('klassik-share');
       el.setAttribute('catalog', 'cfa-ois-registry');
@@ -1152,9 +1172,10 @@
 
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'action-btn';
+      btn.className = 'action-btn btn-share-fallback';
       btn.title = 'Поделиться этой записью';
       btn.setAttribute('aria-label', 'Поделиться записью');
+      btn.setAttribute('data-id', dataId);
       btn.textContent = '📤 Поделиться';
 
       el.appendChild(btn);
@@ -1224,9 +1245,9 @@
       '<span class="mini-title">Оператор электронной платформы</span>' +
       '<span class="mini-note">' + esc(platformStateText(r.platformState)) + '</span>' +
       miniRow('Дата внесения в реестр платформ:', r.platformIncluded, 'Дата внесения в реестр операторов электронных платформ', tokens) +
-      miniRow('Дата приобретения / возникновения права:', r.platformAcquired, 'Дата приобретения или возникновения права operate as platform operator', tokens) +
+      miniRow('Дата приобретения / возникновения права:', r.platformAcquired, 'Дата приобретения или возникновения права оператора электронной платформы', tokens) +
       miniRow('Дата исключения из реестра платформ:', r.platformExcluded, 'Дата исключения из реестра операторов электронных платформ', tokens) +
-      miniRow('Дата утраты / прекращения права:', r.platformLost, 'Дата утраты или прекращения права operate as platform operator', tokens) +
+      miniRow('Дата утраты / прекращения права:', r.platformLost, 'Дата утраты или прекращения права оператора электронной платформы', tokens) +
     '</div>';
   }
 
@@ -1412,9 +1433,9 @@
   els.fPlatform.addEventListener('change', onFilterChange);
 
   els.resetFilters.addEventListener('click', function(){
-    els.fStatus.value = 'active';
-    els.fType.value = 'all';
-    els.fPlatform.value = 'all';
+    forceSelect(els.fStatus, 'active');
+    forceSelect(els.fType, 'all');
+    forceSelect(els.fPlatform, 'all');
     saveFilters();
     track('cfa_ois_filter_reset', 'filter_reset', { registry: 'cfa_ois' });
     runSearch();
@@ -1437,7 +1458,7 @@
     if(shareBtn){
       var slot = shareBtn.closest('.share-slot');
       var text = slot ? slot.getAttribute('data-share-text') : '';
-      var id = slot ? slot.getAttribute('data-id') : '';
+      var id = slot ? slot.getAttribute('data-id') : (shareBtn.getAttribute('data-id') || '');
       var url = window.location.origin + window.location.pathname + '?code=' + encodeURIComponent(id);
       if(navigator.share){
         navigator.share({
